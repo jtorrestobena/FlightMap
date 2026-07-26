@@ -1,0 +1,94 @@
+version: 2.1
+
+orbs:
+  android: circleci/android@2.4.0
+
+environment:
+  JVM_OPTS: -Xmx3072m
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=512m"
+
+executors:
+  android-executor:
+    docker:
+      - image: cimg/android:2024.01
+    resource_class: medium
+
+jobs:
+  build-and-test:
+    executor: android-executor
+    steps:
+      - checkout
+
+      - restore_cache:
+          key: gradle-v1-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "gradle/libs.versions.toml" }}
+
+      - run:
+          name: Download Dependencies
+          command: ./gradlew androidDependencies
+
+      - save_cache:
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+          key: gradle-v1-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "gradle/libs.versions.toml" }}
+
+      - run:
+          name: Build Debug APK
+          command: ./gradlew assembleDebug --no-daemon
+
+      - run:
+          name: Run Android Lint Analysis
+          command: ./gradlew lintDebug --no-daemon
+
+      - run:
+          name: Run Unit & Robolectric Tests
+          command: ./gradlew testDebugUnitTest --no-daemon
+
+      - store_test_results:
+          path: app/build/test-results
+
+      - store_artifacts:
+          path: app/build/reports
+          destination: reports
+
+      - store_artifacts:
+          path: app/build/outputs/apk/debug
+          destination: apks
+
+  # Optional job for delegating physical device UI tests to Firebase Test Lab
+  # Required env vars: GCLOUD_SERVICE_KEY, GCP_PROJECT
+  firebase-test-lab:
+    executor: android-executor
+    steps:
+      - checkout
+      - run:
+          name: Authorize Google Cloud SDK
+          command: |
+            if [ -n "$GCLOUD_SERVICE_KEY" ]; then
+              echo $GCLOUD_SERVICE_KEY | gcloud auth activate-service-account --key-file=-
+              gcloud --quiet config set project $GCP_PROJECT
+            else
+              echo "GCLOUD_SERVICE_KEY not set; skipping Firebase Test Lab."
+            fi
+      - run:
+          name: Build Test APKs
+          command: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+      - run:
+          name: Run UI Tests on Firebase Test Lab
+          command: |
+            if [ -n "$GCLOUD_SERVICE_KEY" ]; then
+              gcloud firebase test android run \
+                --type instrumentation \
+                --app app/build/outputs/apk/debug/app-debug.apk \
+                --test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+                --device model=Pixel7,version=34,locale=es,orientation=portrait
+            fi
+
+workflows:
+  build-test-pipeline:
+    jobs:
+      - build-and-test
+      # Firebase Test Lab can be enabled by uncommenting below or adding a branch trigger:
+      # - firebase-test-lab:
+      #     requires:
+      #       - build-and-test

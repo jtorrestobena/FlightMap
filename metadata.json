@@ -1,0 +1,6 @@
+{
+  "name": "Vuelos En Vivo",
+  "description": "Rastreo y consulta de vuelos de aviones en tiempo real con arquitectura MVI + Clean Architecture y Jetpack Compose.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
