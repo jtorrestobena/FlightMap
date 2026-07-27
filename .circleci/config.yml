@@ -23,6 +23,10 @@ jobs:
           key: gradle-v1-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "gradle/libs.versions.toml" }}
 
       - run:
+          name: Set Gradle wrapper permissions
+          command: chmod +x ./gradlew
+
+      - run:
           name: Download Dependencies
           command: ./gradlew androidDependencies
 
