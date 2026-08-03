@@ -21,6 +21,8 @@ jobs:
           name: Checkout code
           command: |
             set -e
+            mkdir -p ~/.ssh
+            ssh-keyscan -H github.com >> ~/.ssh/known_hosts 2>/dev/null
             for attempt in 1 2 3; do
               echo "Checkout attempt $attempt/3..."
               git clone --filter=blob:none "$CIRCLE_REPOSITORY_URL" . \
@@ -83,6 +85,8 @@ jobs:
           name: Checkout code
           command: |
             set -e
+            mkdir -p ~/.ssh
+            ssh-keyscan -H github.com >> ~/.ssh/known_hosts 2>/dev/null
             for attempt in 1 2 3; do
               echo "Checkout attempt $attempt/3..."
               git clone --filter=blob:none "$CIRCLE_REPOSITORY_URL" . \
