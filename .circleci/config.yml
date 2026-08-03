@@ -17,7 +17,22 @@ jobs:
   build-and-test:
     executor: android-executor
     steps:
-      - checkout
+      - run:
+          name: Checkout code
+          command: |
+            set -e
+            for attempt in 1 2 3; do
+              echo "Checkout attempt $attempt/3..."
+              git clone --filter=blob:none "$CIRCLE_REPOSITORY_URL" . \
+                && git checkout "$CIRCLE_SHA1" \
+                && exit 0
+              if [ $attempt -lt 3 ]; then
+                echo "Failed (attempt $attempt), retrying in 30s..."
+                find . -mindepth 1 -delete 2>/dev/null || true
+                sleep 30
+              fi
+            done
+            exit 1
 
       - restore_cache:
           key: gradle-v1-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "gradle/libs.versions.toml" }}
@@ -64,7 +79,22 @@ jobs:
   firebase-test-lab:
     executor: android-executor
     steps:
-      - checkout
+      - run:
+          name: Checkout code
+          command: |
+            set -e
+            for attempt in 1 2 3; do
+              echo "Checkout attempt $attempt/3..."
+              git clone --filter=blob:none "$CIRCLE_REPOSITORY_URL" . \
+                && git checkout "$CIRCLE_SHA1" \
+                && exit 0
+              if [ $attempt -lt 3 ]; then
+                echo "Failed (attempt $attempt), retrying in 30s..."
+                find . -mindepth 1 -delete 2>/dev/null || true
+                sleep 30
+              fi
+            done
+            exit 1
       - run:
           name: Authorize Google Cloud SDK
           command: |
